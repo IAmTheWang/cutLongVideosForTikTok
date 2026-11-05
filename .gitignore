@@ -1,0 +1,25 @@
+# Build output
+*.exe
+*.exe~
+/cutLongVideos
+
+# Generated / test media
+/testdata/
+/output/
+/uploads/
+*.mp4
+*.mov
+*.mkv
+
+# Logs and temp
+*.log
+*.tmp
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code local settings
+.claude/settings.local.json

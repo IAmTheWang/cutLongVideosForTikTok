@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TikTok Video Toolkit</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --border: #dfe2e8; --text: #1b1d22; --muted: #6b7280;
+    --primary: #fe2c55; --primary-dark: #e01c44; --accent: #0891b2; --soft: #f0f2f5;
+    --ok: #15803d; --ok-bg: #ecfdf3; --warn-bg: #fff7e6; --warn: #b45309;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; padding: 28px 16px 60px;
+    display: flex; justify-content: center;
+  }
+  .wrap { width: 100%; max-width: 920px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  h1 span { color: var(--primary); }
+  .sub { color: var(--muted); margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .card h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 12px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+  .tab-btn { padding: 10px 16px; background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .row.nowrap { flex-wrap: nowrap; }
+  input[type=text], select, input[type=number] {
+    background: #fff; border: 1px solid var(--border); color: var(--text); padding: 8px 10px; border-radius: 6px; font-size: 14px; font-family: inherit;
+  }
+  input[type=text]:focus, select:focus, input[type=number]:focus { outline: 2px solid rgba(254,44,85,.25); border-color: var(--primary); }
+  input[type=text].grow { flex: 1; min-width: 0; }
+  button { font-family: inherit; font-size: 14px; cursor: pointer; }
+  .btn { background: var(--primary); color: #fff; border: none; padding: 9px 16px; border-radius: 6px; font-weight: 600; }
+  .btn:hover { background: var(--primary-dark); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.sec { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn.sec:hover { background: var(--soft); }
+  .btn.danger { background: #fff; color: #c62828; border: 1px solid #f1b6b6; }
+  .btn.danger:hover { background: #fdecec; }
+  .btn.small { padding: 4px 9px; font-size: 12px; }
+  .note { font-size: 12px; color: var(--muted); }
+  .info { background: var(--soft); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; line-height: 1.6; }
+  .info b { color: var(--accent); }
+  .warn { background: var(--warn-bg); color: var(--warn); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; display: none; }
+  label.radio { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; cursor: pointer; }
+  label.radio input { margin-top: 3px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); font-size: 13px; white-space: nowrap; }
+  th { background: var(--soft); color: var(--muted); font-weight: 600; user-select: none; position: sticky; top: 0; }
+  th.sortable { cursor: pointer; }
+  th.sortable:hover { color: var(--text); }
+  th .arrow { color: var(--primary); font-size: 10px; margin-left: 3px; }
+  td.name { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+  td.num, th.num { text-align: right; }
+  tr.sel td { background: #fff1f4; }
+  tr.dir td.name { font-weight: 600; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: var(--soft); }
+  .table-wrap { border: 1px solid var(--border); border-radius: 6px; overflow: auto; margin-bottom: 10px; }
+  .empty { text-align: center; color: var(--muted); padding: 22px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 16px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .field select, .field input { width: 100%; }
+  .field .hint { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .dim { opacity: .45; pointer-events: none; }
+
+  .progress { display: none; }
+  .bar { height: 10px; background: var(--soft); border-radius: 5px; overflow: hidden; margin: 8px 0 12px; }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #25f4ee, var(--primary)); transition: width .2s; }
+  .bar.paused > div { background: #f59e0b; }
+  .results { display: none; background: var(--ok-bg); border-color: #b7e4c7; }
+  .results .file { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid #cdebd8; }
+  .results .file:first-of-type { border-top: none; }
+  .results code { font-size: 12px; word-break: break-all; }
+
+  .dropveil { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
+    background: rgba(254,44,85,.08); border: 4px dashed var(--primary); margin: 10px; border-radius: 16px; pointer-events: none; }
+  .dropveil.show { display: flex; }
+  .dropveil div { background: #fff; padding: 18px 28px; border-radius: 12px; font-size: 18px; font-weight: 700; color: var(--primary); box-shadow: 0 6px 24px rgba(0,0,0,.15); }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1b1d22; color: #fff; padding: 10px 16px;
+    border-radius: 8px; font-size: 13px; z-index: 30; display: none; max-width: 90vw; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  .toast.show { display: block; }
+  .attention { outline: 2px solid var(--primary); border-color: var(--primary) !important; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(15,18,25,.45); display: none; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
+  .modal-bg.show { display: flex; }
+  .modal { background: #fff; border-radius: 12px; width: 100%; max-width: 820px; max-height: 88vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .modal header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .modal .tools { padding: 12px 18px 0; display: flex; gap: 8px; }
+  .modal .body { padding: 12px 18px; overflow: auto; flex: 1; }
+  .modal footer { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span>TikTok</span> Video Toolkit</h1>
+  <p class="sub">Split long videos under TikTok's 1-hour limit, or merge clips into one landscape / portrait video. Powered by ffmpeg, runs entirely on your computer.</p>
+
+  <div class="card">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="0">1. Split evenly</button>
+      <button class="tab-btn" data-tab="1">2. Merge → Landscape</button>
+      <button class="tab-btn" data-tab="2">3. Merge → Portrait</button>
+    </div>
+
+    <!-- TAB 1: SPLIT -->
+    <div class="tab-content active" id="tab0">
+      <div class="row nowrap">
+        <input type="text" id="splitPath" class="grow" placeholder="Video file path, or click Browse…">
+        <button class="btn sec" id="splitBrowse">Browse…</button>
+        <button class="btn sec" id="splitLoad">Load info</button>
+      </div>
+      <div class="info" id="splitInfo" style="display:none"></div>
+      <label class="radio"><input type="radio" name="splitMode" value="copy" checked>
+        <span><b>Fast copy</b> — no re-encoding, finishes in seconds, original quality. Cuts at the nearest keyframe, so part lengths can differ by a few seconds (they stay under 1 hour).</span></label>
+      <label class="radio"><input type="radio" name="splitMode" value="encode">
+        <span><b>Re-encode</b> — frame-accurate, exactly equal parts. Uses the encoder settings below.</span></label>
+      <div class="row" style="margin-top:12px"><button class="btn" id="splitStart">Split video</button></div>
+    </div>
+
+    <!-- TAB 2 / 3: MERGE -->
+    <div class="tab-content" id="tab1"></div>
+    <div class="tab-content" id="tab2"></div>
+  </div>
+
+  <div class="card">
+    <h2>Output</h2>
+    <div class="row nowrap">
+      <input type="text" id="outDir" class="grow" placeholder="Same folder as the source video (default)">
+      <button class="btn sec" id="outBrowse">Browse…</button>
+      <button class="btn sec" id="outClear">Reset</button>
+    </div>
+    <div class="note">Leave empty to save results next to the source video. Existing files are never overwritten.</div>
+  </div>
+
+  <div class="card" id="encCard">
+    <h2>Encoder settings</h2>
+    <div class="note" id="encNote" style="display:none; margin-bottom:10px">Fast copy mode does not re-encode, so these settings are not used.</div>
+    <div class="warn" id="encWarn"></div>
+    <div class="grid" id="encGrid">
+      <div class="field"><label>Encoder</label>
+        <select id="device"><option value="cpu">CPU (x264 / x265)</option><option value="nvidia">NVIDIA GPU (NVENC)</option></select>
+        <div class="hint" id="gpuHint"></div></div>
+      <div class="field"><label>Codec</label>
+        <select id="codec"><option value="h264">H.264 (AVC)</option><option value="h265">H.265 (HEVC)</option></select></div>
+      <div class="field"><label>Rate control</label>
+        <select id="rc"><option value="quality">Constant quality</option><option value="bitrate">Target bitrate</option></select></div>
+      <div class="field" id="qualityField"><label id="qualityLabel">Quality (CRF)</label>
+        <input type="number" id="quality" min="1" max="51" value="20">
+        <div class="hint">Lower = better quality, larger file. 18–23 is typical.</div></div>
+      <div class="field" id="bitrateField" style="display:none"><label>Video bitrate (kbps)</label>
+        <input type="number" id="bitrate" min="100" max="200000" step="100" value="8000">
+        <div class="hint">e.g. 8000 for 1080p, 4000 for 720p.</div></div>
+      <div class="field"><label>Preset</label><select id="preset"></select>
+        <div class="hint" id="presetHint"></div></div>
+      <div class="field"><label>Profile</label><select id="profile"></select></div>
+      <div class="field"><label>Frame rate</label>
+        <select id="fps"><option value="0">Auto (source / 30 for merges)</option><option value="24">24 fps</option><option value="25">25 fps</option><option value="30">30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></div>
+      <div class="field"><label>Audio bitrate (AAC)</label>
+        <select id="abr"><option value="96">96 kbps</option><option value="128">128 kbps</option><option value="160">160 kbps</option><option value="192" selected>192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></div>
+    </div>
+  </div>
+
+  <div class="card progress" id="progress">
+    <div style="display:flex; justify-content:space-between"><b id="progMsg">Starting…</b><span id="progNum">0%</span></div>
+    <div class="bar" id="bar"><div id="progFill"></div></div>
+    <div class="row" style="margin:0">
+      <button class="btn sec" id="pauseBtn">Pause</button>
+      <button class="btn danger" id="cancelBtn">Cancel</button>
+      <span class="note" id="pauseNote"></span>
+    </div>
+  </div>
+
+  <div class="card results" id="results">
+    <h2 style="color:var(--ok)">Finished</h2>
+    <div id="resultList"></div>
+  </div>
+</div>
+
+<div class="dropveil" id="dropVeil"><div id="dropText">Drop videos here</div></div>
+<div class="toast" id="toast"></div>
+
+<!-- File browser modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <header><span id="modalTitle">Select video</span><button class="btn sec small" id="modalClose">✕</button></header>
+    <div class="tools">
+      <button class="btn sec" id="mUp">↑ Up</button>
+      <input type="text" id="mPath" class="grow">
+      <button class="btn sec" id="mGo">Go</button>
+      <select id="mPlaces"></select>
+    </div>
+    <div class="body">
+      <div class="table-wrap"><table>
+        <thead><tr id="mHead"></tr></thead>
+        <tbody id="mBody"></tbody>
+      </table></div>
+    </div>
+    <footer>
+      <span class="note" id="mCount"></span>
+      <span>
+        <button class="btn sec" id="mCancel">Cancel</button>
+        <button class="btn" id="mOk">Select</button>
+      </span>
+    </footer>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// ---------- formatting ----------
+function fmtSize(b) {
+  if (!b && b !== 0) return '';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0, v = b;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (i === 0 ? v : v.toFixed(v >= 100 ? 0 : 1)) + ' ' + u[i];
+}
+function fmtDate(sec) {
+  return new Date(sec * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+}
+function fmtDur(s) {
+  s = Math.round(s || 0);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+}
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  Object.assign(e, props || {});
+  kids.forEach(k => e.append(k));
+  return e;
+}
+async function api(url, body) {
+  const res = await fetch(url, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error((await res.text()).trim());
+  return res.json();
+}
+
+// ---------- sorting ----------
+function sortRows(rows, key, dir) {
+  const get = {
+    name: r => r.name.toLowerCase(), type: r => r.type, size: r => r.size || 0,
+    modified: r => r.modified || 0, duration: r => r.duration || 0,
+  }[key];
+  rows.sort((a, b) => {
+    const x = get(a), y = get(b);
+    const c = typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true }) : x - y;
+    return c * dir || a.name.localeCompare(b.name);
+  });
+}
+function headerCells(tr, cols, state, onSort) {
+  tr.textContent = '';
+  cols.forEach(c => {
+    const th = el('th', { className: (c.key ? 'sortable ' : '') + (c.num ? 'num' : '') }, c.label);
+    if (c.key) {
+      if (state.key === c.key) th.append(el('span', { className: 'arrow', textContent: state.dir > 0 ? '▲' : '▼' }));
+      th.onclick = () => { state.dir = state.key === c.key ? -state.dir : 1; state.key = c.key; onSort(); };
+    }
+    tr.append(th);
+  });
+}
+
+// ---------- tabs ----------
+let currentTab = 0;
+document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => switchTab(+b.dataset.tab));
+function switchTab(i) {
+  currentTab = i;
+  document.querySelectorAll('.tab-btn').forEach((b, k) => b.classList.toggle('active', k === i));
+  document.querySelectorAll('.tab-content').forEach((c, k) => c.classList.toggle('active', k === i));
+  updateEncoderUI();
+}
+
+// ---------- encoder settings ----------
+let caps = { nvenc_h264: false, nvenc_h265: false };
+const CPU_PRESETS = ['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow'];
+const NV_PRESETS = [['p1', 'P1 (fastest)'], ['p2', 'P2'], ['p3', 'P3'], ['p4', 'P4'], ['p5', 'P5 (balanced)'], ['p6', 'P6'], ['p7', 'P7 (best quality)']];
+
+function fillSelect(sel, opts, value) {
+  sel.textContent = '';
+  opts.forEach(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; sel.append(el('option', { value: v, textContent: l })); });
+  if (value !== undefined) sel.value = value;
+}
+function defaultQuality() {
+  if ($('device').value === 'nvidia') return 23;
+  return $('codec').value === 'h265' ? 24 : 20;
+}
+function rebuildDependentOptions(resetValues) {
+  const dev = $('device').value, codec = $('codec').value;
+  fillSelect($('preset'), dev === 'nvidia' ? NV_PRESETS : CPU_PRESETS, dev === 'nvidia' ? 'p5' : 'medium');
+  fillSelect($('profile'), codec === 'h265' ? [['auto', 'Auto'], ['main', 'Main']] : [['auto', 'Auto'], ['main', 'Main'], ['high', 'High']], 'auto');
+  $('presetHint').textContent = dev === 'nvidia' ? 'Slower presets give better quality per bit.' : 'Slower presets give smaller files at the same quality.';
+  $('qualityLabel').textContent = dev === 'nvidia' ? 'Quality (CQ)' : 'Quality (CRF)';
+  if (resetValues) $('quality').value = defaultQuality();
+}
+function updateEncoderUI() {
+  const rate = $('rc').value;
+  $('qualityField').style.display = rate === 'quality' ? '' : 'none';
+  $('bitrateField').style.display = rate === 'bitrate' ? '' : 'none';
+
+  const dev = $('device').value, codec = $('codec').value;
+  const ok = dev === 'cpu' || (codec === 'h264' ? caps.nvenc_h264 : caps.nvenc_h265);
+  const warn = $('encWarn');
+  warn.style.display = ok ? 'none' : 'block';
+  warn.textContent = ok ? '' : 'NVIDIA NVENC ' + (codec === 'h264' ? 'H.264' : 'H.265') + ' is not available on this computer. Choose CPU or another codec.';
+
+  const copyOnly = currentTab === 0 && document.querySelector('input[name=splitMode]:checked').value === 'copy';
+  $('encGrid').classList.toggle('dim', copyOnly);
+  $('encNote').style.display = copyOnly ? 'block' : 'none';
+  const encoderBlocked = !copyOnly && !ok;
+  ['splitStart', 'mergeStart1', 'mergeStart2'].forEach(id => { const b = $(id); if (b) b.dataset.blocked = encoderBlocked ? '1' : ''; });
+  refreshButtons();
+}
+function getEncode() {
+  return {
+    device: $('device').value, codec: $('codec').value, rate_control: $('rc').value,
+    quality: +$('quality').value, bitrate_kbps: +$('bitrate').value, preset: $('preset').value,
+    profile: $('profile').value, audio_bitrate_kbps: +$('abr').value, fps: +$('fps').value,
+  };
+}
+['device', 'codec'].forEach(id => $(id).onchange = () => { rebuildDependentOptions(true); updateEncoderUI(); });
+$('rc').onchange = updateEncoderUI;
+document.querySelectorAll('input[name=splitMode]').forEach(r => r.onchange = updateEncoderUI);
+
+// ---------- file browser modal ----------
+const browser = { mode: 'single', dir: '', parent: '', entries: [], selected: new Map(), sort: { key: 'name', dir: 1 }, onPick: null };
+
+async function openBrowser(mode, title, startDir, onPick) {
+  browser.mode = mode; browser.onPick = onPick; browser.selected.clear();
+  $('modalTitle').textContent = title;
+  $('mOk').textContent = mode === 'folder' ? 'Use this folder' : (mode === 'multi' ? 'Add selected' : 'Select');
+  $('modalBg').classList.add('show');
+  try {
+    if (!$('mPlaces').options.length) {
+      const places = await api('/api/places');
+      fillSelect($('mPlaces'), [['', 'Places…'], ...places.map(p => [p.path, p.name])], '');
+    }
+  } catch (e) { /* ignore */ }
+  await loadDir(startDir || localStorage.getItem('lastDir') || '');
+}
+async function loadDir(dir) {
+  try {
+    const r = await api('/api/browse?dir=' + encodeURIComponent(dir));
+    browser.dir = r.dir; browser.parent = r.parent; browser.entries = r.entries;
+    localStorage.setItem('lastDir', r.dir);
+    $('mPath').value = r.dir;
+    renderBrowser();
+  } catch (e) { alert(e.message); }
+}
+function renderBrowser() {
+  const multi = browser.mode === 'multi';
+  const cols = [{ label: '' }, { key: 'name', label: 'Name' }, { key: 'type', label: 'Type' },
+    { key: 'size', label: 'Size', num: true }, { key: 'modified', label: 'Date modified' }];
+  headerCells($('mHead'), cols, browser.sort, renderBrowser);
+
+  const dirs = browser.entries.filter(e => e.is_dir), files = browser.entries.filter(e => !e.is_dir);
+  sortRows(dirs, browser.sort.key === 'modified' ? 'modified' : 'name', browser.sort.key === 'modified' ? browser.sort.dir : 1);
+  sortRows(files, browser.sort.key, browser.sort.dir);
+
+  const body = $('mBody'); body.textContent = '';
+  if (!dirs.length && !files.length) body.append(el('tr', {}, el('td', { colSpan: 5, className: 'empty', textContent: 'No folders or video files here' })));
+  dirs.forEach(d => {
+    const tr = el('tr', { className: 'dir clickable' },
+      el('td', { textContent: '📁' }), el('td', { className: 'name', textContent: d.name }),
+      el('td', { textContent: 'Folder' }), el('td'), el('td', { textContent: fmtDate(d.modified) }));
+    tr.onclick = () => loadDir(d.path);
+    body.append(tr);
+  });
+  files.forEach(f => {
+    const selected = browser.selected.has(f.path);
+    const cb = el('input', { type: multi ? 'checkbox' : 'radio', checked: selected });
+    const tr = el('tr', { className: 'clickable' + (selected ? ' sel' : '') },
+      el('td', {}, cb), el('td', { className: 'name', textContent: f.name, title: f.path }),
+      el('td', { textContent: f.type }), el('td', { className: 'num', textContent: fmtSize(f.size) }),
+      el('td', { textContent: fmtDate(f.modified) }));
+    tr.onclick = (ev) => {
+      if (browser.mode === 'folder') return;
+      if (multi) { browser.selected.has(f.path) ? browser.selected.delete(f.path) : browser.selected.set(f.path, f); }
+      else { browser.selected.clear(); browser.selected.set(f.path, f); }
+      renderBrowser();
+    };
+    tr.ondblclick = () => { if (!multi && browser.mode === 'single') { browser.selected.clear(); browser.selected.set(f.path, f); confirmBrowser(); } };
+    body.append(tr);
+  });
+  $('mCount').textContent = browser.mode === 'folder' ? 'Current folder will be used' : browser.selected.size + ' selected';
+  $('mOk').disabled = browser.mode !== 'folder' && browser.selected.size === 0;
+}
+function confirmBrowser() {
+  const picked = browser.mode === 'folder' ? browser.dir : [...browser.selected.values()].map(f => f.path);
+  closeBrowser();
+  browser.onPick(picked);
+}
+function closeBrowser() { $('modalBg').classList.remove('show'); }
+$('modalClose').onclick = $('mCancel').onclick = closeBrowser;
+$('mOk').onclick = confirmBrowser;
+$('mUp').onclick = () => { if (browser.parent) loadDir(browser.parent); else $('mPlaces').focus(); };
+$('mGo').onclick = () => loadDir($('mPath').value.trim());
+$('mPath').onkeydown = (e) => { if (e.key === 'Enter') $('mGo').click(); };
+$('mPlaces').onchange = () => { if ($('mPlaces').value) loadDir($('mPlaces').value); $('mPlaces').value = ''; };
+$('modalBg').onclick = (e) => { if (e.target === $('modalBg')) closeBrowser(); };
+
+// ---------- output folder ----------
+$('outBrowse').onclick = () => openBrowser('folder', 'Select output folder', $('outDir').value, (dir) => { $('outDir').value = dir; });
+$('outClear').onclick = () => { $('outDir').value = ''; };
+
+// ---------- tab 1: split ----------
+let splitInfo = null;
+async function loadSplitInfo() {
+  const p = $('splitPath').value.trim();
+  if (!p) return;
+  try {
+    splitInfo = await api('/api/probe', { path: p });
+    $('splitPath').value = splitInfo.path;
+    const n = Math.ceil(splitInfo.duration / 3540) || 1;
+    const box = $('splitInfo'); box.textContent = '';
+    box.append(
+      el('div', {}, `${splitInfo.name} · ${splitInfo.type} · ${fmtSize(splitInfo.size)} · ${splitInfo.width}×${splitInfo.height} · ${fmtDur(splitInfo.duration)}`),
+      el('div', {}, 'Will be split into '), );
+    const b = el('b', { textContent: n + (n === 1 ? ' part' : ' equal parts') });
+    box.lastChild.append(b, ` of about ${fmtDur(splitInfo.duration / n)} each` + (n === 1 ? ' (already under 1 hour — nothing to split)' : ''));
+    box.style.display = 'block';
+  } catch (e) { splitInfo = null; $('splitInfo').style.display = 'none'; alert(e.message); }
+}
+$('splitBrowse').onclick = () => openBrowser('single', 'Select video to split', '', (paths) => { $('splitPath').value = paths[0]; loadSplitInfo(); });
+$('splitLoad').onclick = loadSplitInfo;
+$('splitPath').onkeydown = (e) => { if (e.key === 'Enter') loadSplitInfo(); };
+$('splitStart').onclick = () => {
+  const path = $('splitPath').value.trim();
+  if (!path) return alert('Choose a video first.');
+  startJob('/api/split', {
+    path, mode: document.querySelector('input[name=splitMode]:checked').value,
+    out_dir: $('outDir').value.trim(), encode: getEncode(),
+  });
+};
+
+// ---------- tab 2/3: merge ----------
+const merge = {
+  1: { mode: 'horizontal', rows: [], sort: { key: '', dir: 1 }, sizes: [['1920x1080', '1920×1080 (Full HD)'], ['1280x720', '1280×720 (HD)'], ['3840x2160', '3840×2160 (4K)']],
+       desc: 'Every clip is fitted into the frame without distortion. Portrait clips get black bars on the left and right.' },
+  2: { mode: 'vertical', rows: [], sort: { key: '', dir: 1 }, sizes: [['1080x1920', '1080×1920 (Full HD)'], ['720x1280', '720×1280 (HD)'], ['2160x3840', '2160×3840 (4K)']],
+       desc: 'Every clip fills the frame without distortion and without black bars. Landscape clips are center-cropped, so the left and right edges are cut off.' },
+};
+function buildMergeTab(idx) {
+  const m = merge[idx], root = $('tab' + idx);
+  root.append(
+    el('div', { className: 'info', textContent: m.desc }),
+    el('div', { className: 'row nowrap' },
+      el('button', { className: 'btn sec', id: 'mAdd' + idx, textContent: 'Add videos…' }),
+      el('input', { type: 'text', className: 'grow', id: 'mPath' + idx, placeholder: 'Or paste a video file path and press Enter' }),
+      el('button', { className: 'btn sec', id: 'mAddPath' + idx, textContent: 'Add' })),
+    el('div', { className: 'table-wrap', id: 'mWrap' + idx }, el('table', {}, el('thead', {}, el('tr', { id: 'mh' + idx })), el('tbody', { id: 'mb' + idx }))),
+    el('div', { className: 'note', style: 'margin-bottom:12px', textContent: 'Videos are merged from top to bottom. Click a column header to sort (this changes the merge order), or use ↑ ↓ to arrange manually.' }),
+    el('div', { className: 'row' },
+      el('label', { className: 'note', textContent: 'Output size' }),
+      el('select', { id: 'size' + idx }),
+      el('button', { className: 'btn', id: 'mergeStart' + idx, textContent: 'Merge videos' }),
+      el('button', { className: 'btn sec', id: 'mClear' + idx, textContent: 'Clear list' })));
+  fillSelect($('size' + idx), m.sizes, m.sizes[0][0]);
+
+  $('mAdd' + idx).onclick = () => openBrowser('multi', 'Add videos to merge', '', async (paths) => { for (const p of paths) await addMergePath(idx, p); });
+  $('mAddPath' + idx).onclick = async () => { const v = $('mPath' + idx).value.trim(); if (v) { await addMergePath(idx, v); $('mPath' + idx).value = ''; } };
+  $('mPath' + idx).onkeydown = (e) => { if (e.key === 'Enter') $('mAddPath' + idx).click(); };
+  $('mClear' + idx).onclick = () => { m.rows = []; renderMerge(idx); };
+  $('mergeStart' + idx).onclick = () => {
+    if (m.rows.length < 2) return alert('Add at least 2 videos to merge.');
+    startJob('/api/merge', {
+      paths: m.rows.map(r => r.path), mode: m.mode, size: $('size' + idx).value,
+      out_dir: $('outDir').value.trim(), encode: getEncode(),
+    });
+  };
+  renderMerge(idx);
+}
+async function addMergePath(idx, path) {
+  try {
+    const info = await api('/api/probe', { path });
+    merge[idx].rows.push(info);
+    renderMerge(idx);
+  } catch (e) { alert(e.message); }
+}
+function renderMerge(idx) {
+  const m = merge[idx];
+  const cols = [{ label: '#' }, { key: 'name', label: 'Name' }, { key: 'type', label: 'Type' }, { key: 'size', label: 'Size', num: true },
+    { key: 'modified', label: 'Date modified' }, { key: 'duration', label: 'Length', num: true }, { label: 'Resolution' }, { label: '' }];
+  headerCells($('mh' + idx), cols, m.sort, () => { sortRows(m.rows, m.sort.key, m.sort.dir); renderMerge(idx); });
+
+  const body = $('mb' + idx); body.textContent = '';
+  if (!m.rows.length) body.append(el('tr', {}, el('td', { colSpan: 8, className: 'empty', textContent: 'No videos yet — click “Add videos…”' })));
+  m.rows.forEach((r, i) => {
+    const move = (d) => { const j = i + d; if (j < 0 || j >= m.rows.length) return; [m.rows[i], m.rows[j]] = [m.rows[j], m.rows[i]]; m.sort.key = ''; renderMerge(idx); };
+    body.append(el('tr', {},
+      el('td', { textContent: i + 1 }), el('td', { className: 'name', textContent: r.name, title: r.path }),
+      el('td', { textContent: r.type }), el('td', { className: 'num', textContent: fmtSize(r.size) }),
+      el('td', { textContent: fmtDate(r.modified) }), el('td', { className: 'num', textContent: fmtDur(r.duration) }),
+      el('td', { textContent: `${r.width}×${r.height}` + (r.height > r.width ? ' ▯' : ' ▭') }),
+      el('td', {},
+        el('button', { className: 'btn sec small', textContent: '↑', onclick: () => move(-1) }), ' ',
+        el('button', { className: 'btn sec small', textContent: '↓', onclick: () => move(1) }), ' ',
+        el('button', { className: 'btn sec small', textContent: '✕', onclick: () => { m.rows.splice(i, 1); renderMerge(idx); } }))));
+  });
+}
+buildMergeTab(1); buildMergeTab(2);
+
+// ---------- jobs ----------
+let jobId = null, es = null, jobActive = false;
+function refreshButtons() {
+  ['splitStart', 'mergeStart1', 'mergeStart2'].forEach(id => { const b = $(id); if (b) b.disabled = jobActive || !!b.dataset.blocked; });
+}
+async function startJob(url, body) {
+  if (jobActive) return;
+  $('results').style.display = 'none'; $('resultList').textContent = '';
+  setProgress({ status: 'pending', progress: 0, message: 'Starting…' });
+  jobActive = true; refreshButtons();
+  try {
+    const r = await api(url, body);
+    listen(r.job_id);
+  } catch (e) {
+    jobActive = false; refreshButtons(); $('progress').style.display = 'none'; alert(e.message);
+  }
+}
+function setProgress(d) {
+  $('progress').style.display = 'block';
+  const p = Math.max(0, Math.min(100, d.progress || 0));
+  $('progFill').style.width = p + '%';
+  $('progNum').textContent = p.toFixed(1) + '%';
+  $('progMsg').textContent = d.message;
+  const paused = d.status === 'paused', terminal = ['completed', 'failed', 'canceled'].includes(d.status);
+  $('bar').classList.toggle('paused', paused);
+  $('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
+  $('pauseBtn').style.display = $('cancelBtn').style.display = terminal ? 'none' : '';
+  $('pauseNote').textContent = paused ? 'Paused — click Resume to continue from where it stopped.' : '';
+}
+function listen(id) {
+  jobId = id;
+  if (es) es.close();
+  es = new EventSource('/api/jobs/' + id + '/events');
+  es.onmessage = (e) => {
+    const d = JSON.parse(e.data);
+    setProgress(d);
+    if (['completed', 'failed', 'canceled'].includes(d.status)) {
+      es.close(); jobActive = false; refreshButtons();
+      if (d.status === 'completed') showResults(d.files || []);
+      else if (d.status === 'failed') alert('Failed: ' + d.error);
+    }
+  };
+  // If the server stops (app closed / crashed) the job dies with it: don't hang at the last percentage.
+  es.onerror = async () => {
+    await new Promise(r => setTimeout(r, 1500));
+    try { await fetch('/api/capabilities'); return; } catch (e) { /* server is gone */ }
+    es.close(); jobActive = false; refreshButtons();
+    setProgress({ status: 'failed', progress: parseFloat($('progNum').textContent) || 0,
+      message: 'Connection lost — the app was closed or stopped, so this job did not finish. Restart cutLongVideos.exe and run it again.' });
+  };
+}
+function showResults(files) {
+  const list = $('resultList'); list.textContent = '';
+  files.forEach((f, i) => list.append(el('div', { className: 'file' },
+    el('code', { textContent: f }),
+    el('button', { className: 'btn sec small', textContent: 'Show in folder', onclick: () => api('/api/reveal', { job_id: jobId, index: i }).catch(e => alert(e.message)) }))));
+  $('results').style.display = 'block';
+}
+$('pauseBtn').onclick = () => { if (jobId) fetch('/api/jobs/' + jobId + ($('pauseBtn').textContent === 'Pause' ? '/pause' : '/resume'), { method: 'POST' }); };
+$('cancelBtn').onclick = () => { if (jobId) fetch('/api/jobs/' + jobId + '/cancel', { method: 'POST' }); };
+
+// ---------- drag & drop anywhere in the window ----------
+// Browsers hide the real path of dropped files, so the server first searches for the original
+// (name + size + modified time). Only if it can't be found is a temporary copy uploaded.
+const VIDEO_EXT = /\.(mp4|mov|mkv|avi|webm|flv|wmv|m4v|ts|mts|m2ts|mpg|mpeg|3gp)$/i;
+let dragDepth = 0, toastTimer = null;
+
+function toast(msg, sticky) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  if (!sticky) toastTimer = setTimeout(() => t.classList.remove('show'), 5000);
+}
+function hasFiles(e) { return e.dataTransfer && [...e.dataTransfer.types].includes('Files'); }
+
+window.addEventListener('dragenter', (e) => {
+  if (!hasFiles(e) || $('modalBg').classList.contains('show')) return;
+  e.preventDefault(); dragDepth++;
+  $('dropText').textContent = currentTab === 0 ? 'Drop a video to split' : 'Drop videos to add to the merge list';
+  $('dropVeil').classList.add('show');
+});
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('dragleave', (e) => {
+  if (!hasFiles(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) $('dropVeil').classList.remove('show');
+});
+window.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); dragDepth = 0; $('dropVeil').classList.remove('show');
+  if ($('modalBg').classList.contains('show')) return;
+  handleDroppedFiles([...e.dataTransfer.files]);
+});
+
+function locationHints() {
+  const hints = [localStorage.getItem('lastDir'), $('outDir').value.trim()];
+  const dirOf = (p) => p && p.replace(/[\\/][^\\/]*$/, '');
+  hints.push(dirOf($('splitPath').value.trim()));
+  [1, 2].forEach(i => merge[i].rows.forEach(r => hints.push(dirOf(r.path))));
+  return [...new Set(hints.filter(Boolean))];
+}
+function uploadStaged(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/stage?name=' + encodeURIComponent(file.name) + '&modified=' + file.lastModified);
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total * 100); };
+    x.onload = () => x.status === 200 ? resolve(JSON.parse(x.responseText)) : reject(new Error(x.responseText || 'Upload failed'));
+    x.onerror = () => reject(new Error('Upload failed'));
+    x.send(file);
+  });
+}
+async function locate(file) {
+  toast('Locating ' + file.name + '…', true);
+  try {
+    return await api('/api/resolve', { name: file.name, size: file.size, modified: file.lastModified, hints: locationHints() });
+  } catch (e) { /* not found: fall back to a temporary copy */ }
+  const r = await uploadStaged(file, (p) => toast(`Original folder not found — copying ${file.name}… ${p.toFixed(0)}%`, true));
+  return r;
+}
+async function handleDroppedFiles(files) {
+  const vids = files.filter(f => f.type.startsWith('video/') || VIDEO_EXT.test(f.name));
+  if (!vids.length) return toast('No video files in the drop.');
+  const list = currentTab === 0 ? [vids[0]] : vids;
+  let staged = 0;
+  for (const f of list) {
+    try {
+      const r = await locate(f);
+      if (r.staged) staged++;
+      if (currentTab === 0) { $('splitPath').value = r.path; await loadSplitInfo(); }
+      else await addMergePath(currentTab, r.path);
+    } catch (e) { toast('Could not add ' + f.name + ': ' + e.message); return; }
+  }
+  if (staged && !$('outDir').value.trim()) {
+    $('outDir').classList.add('attention');
+    toast('Could not find the original folder of ' + staged + ' video(s). Choose an output folder below before starting.', true);
+    setTimeout(() => $('toast').classList.remove('show'), 9000);
+  } else toast(list.length > 1 ? list.length + ' videos added' : 'Added ' + list[0].name);
+}
+$('outDir').addEventListener('input', () => $('outDir').classList.remove('attention'));
+$('outBrowse').addEventListener('click', () => $('outDir').classList.remove('attention'));
+
+// ---------- init ----------
+rebuildDependentOptions(true);
+updateEncoderUI();
+api('/api/capabilities').then(c => {
+  caps = c;
+  const any = c.nvenc_h264 || c.nvenc_h265;
+  $('gpuHint').textContent = any ? 'NVIDIA GPU encoding detected — much faster than CPU.' : 'No NVIDIA NVENC encoder detected.';
+  $('device').querySelector('option[value=nvidia]').disabled = !any;
+  updateEncoderUI();
+}).catch(() => {});
+</script>
+</body>
+</html>
