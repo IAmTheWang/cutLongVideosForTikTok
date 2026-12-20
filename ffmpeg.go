@@ -16,21 +16,34 @@ import (
 )
 
 type ProbeResult struct {
-	Duration float64 `json:"duration"`
-	Width    int     `json:"width"`
-	Height   int     `json:"height"`
-	HasAudio bool    `json:"has_audio"`
+	Duration   float64 `json:"duration"`
+	Width      int     `json:"width"`
+	Height     int     `json:"height"`
+	HasAudio   bool    `json:"has_audio"`
+	VideoKbps  int     `json:"video_kbps"` // 0 = unknown
+	AudioKbps  int     `json:"audio_kbps"` // 0 = unknown
+	AudioCodec string  `json:"audio_codec"`
 }
 
 type ffprobeJSON struct {
 	Streams []struct {
 		CodecType string `json:"codec_type"`
+		CodecName string `json:"codec_name"`
 		Width     int    `json:"width"`
 		Height    int    `json:"height"`
+		BitRate   string `json:"bit_rate"`
 	} `json:"streams"`
 	Format struct {
 		Duration string `json:"duration"`
+		BitRate  string `json:"bit_rate"`
 	} `json:"format"`
+}
+
+func kbps(s string) int {
+	if v, err := strconv.ParseFloat(s, 64); err == nil && v > 0 {
+		return int(v / 1000)
+	}
+	return 0
 }
 
 func ProbeVideo(filePath string) (*ProbeResult, error) {
@@ -39,7 +52,7 @@ func ProbeVideo(filePath string) (*ProbeResult, error) {
 
 	cmd := exec.CommandContext(ctx, "ffprobe",
 		"-v", "error",
-		"-show_entries", "format=duration:stream=index,codec_type,width,height",
+		"-show_entries", "format=duration,bit_rate:stream=index,codec_type,codec_name,width,height,bit_rate",
 		"-of", "json",
 		filePath,
 	)
@@ -62,9 +75,17 @@ func ProbeVideo(filePath string) (*ProbeResult, error) {
 		if s.CodecType == "video" && res.Width == 0 {
 			res.Width = s.Width
 			res.Height = s.Height
+			res.VideoKbps = kbps(s.BitRate)
 		}
-		if s.CodecType == "audio" {
+		if s.CodecType == "audio" && !res.HasAudio {
 			res.HasAudio = true
+			res.AudioCodec = s.CodecName
+			res.AudioKbps = kbps(s.BitRate)
+		}
+	}
+	if res.VideoKbps == 0 { // some containers only report the overall bitrate
+		if total := kbps(data.Format.BitRate); total > 0 {
+			res.VideoKbps = total - res.AudioKbps
 		}
 	}
 	return res, nil
@@ -158,11 +179,20 @@ func ExecuteSplit(ctx context.Context, job *Job, req SplitRequest) ([]string, er
 			"-map", "0:v:0", "-map", "0:a:0?",
 		}
 		if req.Mode == "encode" {
-			args = append(args, req.Encode.VideoArgs()...)
-			if req.Encode.FPS > 0 {
-				args = append(args, "-r", strconv.Itoa(req.Encode.FPS))
+			enc := req.Encode
+			if enc.RateControl == "source" { // "Same as source": match the source video bitrate
+				if probe.VideoKbps >= 100 {
+					enc.RateControl = "bitrate"
+					enc.BitrateKbps = min(probe.VideoKbps, 200000)
+				} else {
+					enc.RateControl = "quality"
+				}
 			}
-			args = append(args, req.Encode.AudioArgs()...)
+			args = append(args, enc.VideoArgs()...)
+			if enc.FPS > 0 {
+				args = append(args, "-r", strconv.Itoa(enc.FPS))
+			}
+			args = append(args, splitAudioArgs(enc, probe)...)
 		} else {
 			args = append(args, "-c", "copy", "-avoid_negative_ts", "make_zero")
 		}
@@ -181,6 +211,23 @@ func ExecuteSplit(ctx context.Context, job *Job, req SplitRequest) ([]string, er
 	}
 
 	return outputFiles, nil
+}
+
+// splitAudioArgs: "Original" audio (0 kbps) keeps the source audio stream untouched when the
+// container allows it, otherwise re-encodes to AAC at the source bitrate.
+func splitAudioArgs(o EncodeOptions, p *ProbeResult) []string {
+	if o.AudioBitrateKbps > 0 {
+		return o.AudioArgs()
+	}
+	switch p.AudioCodec {
+	case "aac", "mp3", "ac3", "eac3", "alac":
+		return []string{"-c:a", "copy"}
+	}
+	b := p.AudioKbps
+	if b < 64 || b > 512 {
+		b = 192
+	}
+	return []string{"-c:a", "aac", "-b:a", strconv.Itoa(b) + "k"}
 }
 
 func parseSize(s string, def string) (int, int) {
@@ -207,6 +254,13 @@ func ExecuteMerge(ctx context.Context, job *Job, req MergeRequest) (string, erro
 		return "", err
 	}
 	req.Encode.Normalize()
+	// Merging unifies every clip, so there is no "original" audio / bitrate to keep.
+	if req.Encode.AudioBitrateKbps == 0 {
+		req.Encode.AudioBitrateKbps = 192
+	}
+	if req.Encode.RateControl == "source" {
+		req.Encode.RateControl = "quality"
+	}
 
 	def := "1920x1080"
 	if req.Mode == "vertical" {

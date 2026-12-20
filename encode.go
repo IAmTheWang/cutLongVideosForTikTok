@@ -43,7 +43,7 @@ func (o *EncodeOptions) Normalize() {
 	if o.Codec != "h265" {
 		o.Codec = "h264"
 	}
-	if o.RateControl != "bitrate" {
+	if o.RateControl != "bitrate" && o.RateControl != "source" {
 		o.RateControl = "quality"
 	}
 
@@ -77,7 +77,8 @@ func (o *EncodeOptions) Normalize() {
 		o.Profile = "auto"
 	}
 
-	if !contains([]int{96, 128, 160, 192, 256, 320}, o.AudioBitrateKbps) {
+	// 0 = keep the source audio (split only; merging replaces it with 192)
+	if !contains([]int{0, 96, 128, 160, 192, 256, 320}, o.AudioBitrateKbps) {
 		o.AudioBitrateKbps = 192
 	}
 	if !contains([]int{0, 24, 25, 30, 50, 60}, o.FPS) {

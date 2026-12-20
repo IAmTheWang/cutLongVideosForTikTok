@@ -151,7 +151,7 @@
       <div class="field"><label>Codec</label>
         <select id="codec"><option value="h264">H.264 (AVC)</option><option value="h265">H.265 (HEVC)</option></select></div>
       <div class="field"><label>Rate control</label>
-        <select id="rc"><option value="quality">Constant quality</option><option value="bitrate">Target bitrate</option></select></div>
+        <select id="rc"></select><div class="hint" id="rcHint"></div></div>
       <div class="field" id="qualityField"><label id="qualityLabel">Quality (CRF)</label>
         <input type="number" id="quality" min="1" max="51" value="20">
         <div class="hint">Lower = better quality, larger file. 18–23 is typical.</div></div>
@@ -162,9 +162,9 @@
         <div class="hint" id="presetHint"></div></div>
       <div class="field"><label>Profile</label><select id="profile"></select></div>
       <div class="field"><label>Frame rate</label>
-        <select id="fps"><option value="0">Auto (source / 30 for merges)</option><option value="24">24 fps</option><option value="25">25 fps</option><option value="30">30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></div>
+        <select id="fps"></select><div class="hint" id="fpsHint"></div></div>
       <div class="field"><label>Audio bitrate (AAC)</label>
-        <select id="abr"><option value="96">96 kbps</option><option value="128">128 kbps</option><option value="160">160 kbps</option><option value="192" selected>192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></div>
+        <select id="abr"></select><div class="hint" id="abrHint"></div></div>
     </div>
   </div>
 
@@ -274,6 +274,7 @@ let currentTab = 0;
 document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => switchTab(+b.dataset.tab));
 function switchTab(i) {
   currentTab = i;
+  applyContextOptions();
   document.querySelectorAll('.tab-btn').forEach((b, k) => b.classList.toggle('active', k === i));
   document.querySelectorAll('.tab-content').forEach((c, k) => c.classList.toggle('active', k === i));
   updateEncoderUI();
@@ -301,6 +302,22 @@ function rebuildDependentOptions(resetValues) {
   $('qualityLabel').textContent = dev === 'nvidia' ? 'Quality (CQ)' : 'Quality (CRF)';
   if (resetValues) $('quality').value = defaultQuality();
 }
+// Splitting can keep the source's original settings. Merging unifies several clips into one file,
+// so there is no single "original": those options are not offered and a fixed value is chosen.
+const SIZES_AUDIO = ['96', '128', '160', '192', '256', '320'];
+const ctxVals = { split: { rc: 'quality', fps: '0', abr: '0' }, merge: { rc: 'quality', fps: '30', abr: '192' } };
+const ctxName = () => currentTab === 0 ? 'split' : 'merge';
+function applyContextOptions() {
+  const split = currentTab === 0, v = ctxVals[ctxName()];
+  fillSelect($('rc'), [['quality', 'Constant quality'], ['bitrate', 'Target bitrate'], ...(split ? [['source', 'Same as source (original bitrate)']] : [])], v.rc);
+  fillSelect($('fps'), [...(split ? [['0', 'Original (source)']] : []), ...['24', '25', '30', '50', '60'].map(x => [x, x + ' fps'])], v.fps);
+  fillSelect($('abr'), [...(split ? [['0', 'Original (keep source audio)']] : []), ...SIZES_AUDIO.map(x => [x, x + ' kbps'])], v.abr);
+  $('fpsHint').textContent = split ? '' : 'All merged clips are converted to this frame rate.';
+  $('abrHint').textContent = split ? 'Original keeps the source audio untouched when possible.' : 'All merged clips are re-encoded to AAC at this bitrate.';
+  $('rcHint').textContent = split ? '' : 'Merged output is always re-encoded.';
+}
+['rc', 'fps', 'abr'].forEach(id => $(id).addEventListener('change', () => { ctxVals[ctxName()][id] = $(id).value; }));
+
 function updateEncoderUI() {
   const rate = $('rc').value;
   $('qualityField').style.display = rate === 'quality' ? '' : 'none';
@@ -650,6 +667,7 @@ $('outBrowse').addEventListener('click', () => $('outDir').classList.remove('att
 
 // ---------- init ----------
 rebuildDependentOptions(true);
+applyContextOptions();
 updateEncoderUI();
 api('/api/capabilities').then(c => {
   caps = c;
